@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Library Shelf Inspector</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f5f0e8; font-family: Georgia, serif; color: #1a1a1a; min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { background: #1b3a2d; color: #f5f0e8; padding: 20px 16px 16px; text-align: center; }
+  .stamp { display: inline-block; border: 2px solid #8ab49a; color: #8ab49a; font-size: 10px; letter-spacing: .2em; padding: 2px 8px; border-radius: 2px; margin-bottom: 6px; font-family: monospace; }
+  h1 { font-size: clamp(18px, 5vw, 26px); font-weight: 700; letter-spacing: -.02em; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #8ab49a; font-family: sans-serif; }
+
+  main { flex: 1; padding: 14px; max-width: 600px; width: 100%; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #d6cfc3; border-radius: 4px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .lbl { font-size: 10px; letter-spacing: .18em; color: #6b6254; font-family: monospace; margin-bottom: 10px; font-weight: bold; }
+
+  .key-row { display: flex; gap: 8px; }
+  input[type=password], input[type=text] { flex: 1; padding: 9px 12px; border: 1.5px solid #d6cfc3; border-radius: 4px; font-family: monospace; font-size: 13px; background: #faf8f5; }
+  .key-hint { margin-top: 8px; font-size: 11px; color: #6b6254; font-family: sans-serif; }
+  .key-hint a { color: #2d6a4f; }
+
+  .mode-row { display: flex; gap: 8px; }
+  .mode-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border: 1.5px solid #d6cfc3; border-radius: 4px; background: #faf8f5; cursor: pointer; font-size: 13px; }
+  .mode-btn.on { border-color: #1b3a2d; background: #eef5f0; box-shadow: inset 0 0 0 1px #1b3a2d; }
+  .mode-name { font-size: 11px; font-family: sans-serif; font-weight: 700; text-align: center; }
+  .mode-desc { font-size: 10px; font-family: sans-serif; color: #6b6254; text-align: center; }
+
+  .video-wrap { position: relative; background: #111; border-radius: 4px; overflow: hidden; aspect-ratio: 16/9; margin-bottom: 12px; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  canvas.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #888; font-family: sans-serif; font-size: 13px; }
+  .pill { position: absolute; top: 10px; left: 10px; color: #fff; font-size: 11px; font-family: monospace; padding: 4px 10px; border-radius: 12px; letter-spacing: .06em; }
+  .issue-badge { position: absolute; top: 10px; right: 10px; color: #fff; font-size: 11px; font-family: monospace; padding: 4px 10px; border-radius: 12px; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { cursor: pointer; border: none; border-radius: 4px; font-family: sans-serif; font-weight: 700; }
+  .btn-primary { flex: 1; padding: 11px 16px; background: #1b3a2d; color: #f5f0e8; font-size: 14px; min-width: 120px; }
+  .btn-green   { flex: 2; padding: 11px 16px; background: #2d6a4f; color: #fff; font-size: 14px; }
+  .btn-red     { flex: 2; padding: 11px 16px; background: #9b2226; color: #fff; font-size: 14px; }
+  .btn-outline { padding: 11px 14px; background: transparent; color: #1b3a2d; border: 1.5px solid #1b3a2d !important; font-size: 13px; }
+  .btn-saved   { padding: 11px 14px; background: #2d6a4f; color: #fff; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .warn-text { margin-top: 10px; font-size: 12px; color: #b5850a; font-family: sans-serif; }
+  .scan-time { margin-top: 8px; font-size: 11px; color: #9a8f82; font-family: monospace; }
+
+  .error-box { padding: 12px 14px; background: #fff5f5; border: 1px solid #e9a8a8; border-radius: 4px; font-size: 13px; color: #9b2226; font-family: sans-serif; margin-bottom: 14px; }
+
+  .banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 4px; border: 1.5px solid; margin-bottom: 12px; flex-wrap: wrap; }
+  .banner-title { font-weight: 700; font-size: 16px; margin-bottom: 3px; }
+  .banner-sub { font-size: 12px; color: #3a3a3a; font-family: sans-serif; }
+  .conf-pill { padding: 3px 9px; border-radius: 10px; color: #fff; font-size: 10px; font-family: monospace; letter-spacing: .08em; align-self: flex-start; flex-shrink: 0; }
+
+  .book-list { display: flex; flex-direction: column; gap: 7px; }
+  .book-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-radius: 4px; border: 1px solid; }
+  .book-good { background: #f5faf7; border-color: #b7dcc5; }
+  .book-bad  { background: #fff5f0; border-color: #f4a47a; }
+  .book-pos  { font-size: 11px; font-family: monospace; color: #888; flex-shrink: 0; width: 24px; padding-top: 2px; }
+  .book-info { flex: 1; }
+  .book-title  { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+  .book-meta   { font-size: 12px; color: #6b6254; font-family: sans-serif; }
+  .book-reason { font-size: 12px; color: #9b2226; font-family: sans-serif; margin-top: 3px; font-style: italic; }
+  .badge { color: #fff; font-size: 9px; letter-spacing: .1em; padding: 3px 7px; border-radius: 2px; font-family: monospace; flex-shrink: 0; align-self: flex-start; margin-top: 2px; }
+
+  footer { text-align: center; padding: 14px; font-size: 11px; color: #9a8f82; font-family: monospace; letter-spacing: .05em; border-top: 1px solid #d6cfc3; }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="stamp">SHELF CHECK</div>
+  <h1>Library Shelf Inspector</h1>
+  <p class="sub">Live video · Gemini Vision · Instant flagging</p>
+</header>
+
+<main>
+  <!-- API Key -->
+  <div class="card">
+    <div class="lbl">GOOGLE GEMINI API KEY (FREE)</div>
+    <div class="key-row">
+      <input type="password" id="apiKey" placeholder="AIza..." />
+      <button class="btn-saved" id="saveBtn" onclick="saveKey()">Save</button>
+    </div>
+    <p class="key-hint">
+      Get a free key at <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a> — no credit card needed. Saved in your browser.
+    </p>
+  </div>
+
+  <!-- Sort mode -->
+  <div class="card">
+    <div class="lbl">SORTING METHOD</div>
+    <div class="mode-row">
+      <button class="mode-btn on" id="mode-dewey"  onclick="setMode('dewey')">
+        <span>🔢</span><span class="mode-name">Dewey Decimal</span><span class="mode-desc">Numeric call numbers</span>
+      </button>
+      <button class="mode-btn" id="mode-author" onclick="setMode('author')">
+        <span>👤</span><span class="mode-name">Author A–Z</span><span class="mode-desc">By author surname</span>
+      </button>
+      <button class="mode-btn" id="mode-title"  onclick="setMode('title')">
+        <span>📖</span><span class="mode-name">Title A–Z</span><span class="mode-desc">By book title</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Video -->
+  <div class="card">
+    <div class="lbl">LIVE VIEW</div>
+    <div class="video-wrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay" class="overlay"></canvas>
+      <canvas id="capture" class="hidden"></canvas>
+      <div class="placeholder" id="placeholder">
+        <span style="font-size:40px">📷</span>
+        <p>Camera not started</p>
+      </div>
+      <div class="pill hidden" id="pill" style="background:#444">Paused</div>
+      <div class="issue-badge hidden" id="issueBadge"></div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button class="btn-primary" id="startCamBtn" onclick="startCamera()">Start Camera</button>
+    </div>
+
+    <p class="warn-text hidden" id="noKeyWarn">⚠ Enter your Gemini API key above to enable scanning.</p>
+    <p class="scan-time hidden" id="scanTime"></p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box hidden" id="errorBox"></div>
+
+  <!-- Results -->
+  <div class="card hidden" id="results">
+    <div class="lbl">CURRENT SHELF STATUS</div>
+    <div class="banner" id="banner"></div>
+    <div class="book-list" id="bookList"></div>
+  </div>
+</main>
+
+<footer>Gemini 2.0 Flash · Free tier · Library Shelf Inspector</footer>
+
+<script>
+  const SCAN_MS = 5000;
+  const GEMINI_MODEL = "gemini-2.0-flash";
+  const MODES = { dewey: "Dewey Decimal", author: "Author A–Z", title: "Title A–Z" };
+
+  let sortMode = "dewey";
+  let scanning = false;
+  let cameraOn = false;
+  let analysing = false;
+  let stream = null;
+  let interval = null;
+
+  const video    = document.getElementById("video");
+  const overlay  = document.getElementById("overlay");
+  const capture  = document.getElementById("capture");
+  const ctx      = overlay.getContext("2d");
+
+  // Load saved key
+  const saved = localStorage.getItem("lsc_gemini_key");
+  if (saved) { document.getElementById("apiKey").value = saved; }
+
+  function saveKey() {
+    const k = document.getElementById("apiKey").value.trim();
+    if (!k) return;
+    localStorage.setItem("lsc_gemini_key", k);
+    const btn = document.getElementById("saveBtn");
+    btn.textContent = "✓ Saved";
+    btn.style.background = "#2d6a4f";
+    updateControls();
+  }
+
+  function getKey() { return document.getElementById("apiKey").value.trim(); }
+
+  function setMode(m) {
+    sortMode = m;
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("on"));
+    document.getElementById("mode-" + m).classList.add("on");
+    if (scanning) { clearInterval(interval); analyseFrame(); interval = setInterval(analyseFrame, SCAN_MS); }
+  }
+
+  async function startCamera() {
+    try {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
+      video.srcObject = stream;
+      await video.play();
+      cameraOn = true;
+      document.getElementById("placeholder").classList.add("hidden");
+      document.getElementById("pill").classList.remove("hidden");
+      updateControls();
+      showError(null);
+    } catch(e) {
+      showError("Camera access denied — allow camera permissions in your browser settings, then refresh.");
+    }
+  }
+
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null; cameraOn = false;
+    stopScanning();
+    document.getElementById("placeholder").classList.remove("hidden");
+    document.getElementById("pill").classList.add("hidden");
+    document.getElementById("issueBadge").classList.add("hidden");
+    updateControls();
+  }
+
+  function startScanning() {
+    if (!getKey()) return;
+    scanning = true;
+    updatePill();
+    analyseFrame();
+    interval = setInterval(analyseFrame, SCAN_MS);
+    updateControls();
+  }
+
+  function stopScanning() {
+    scanning = false;
+    clearInterval(interval);
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    document.getElementById("results").classList.add("hidden");
+    document.getElementById("issueBadge").classList.add("hidden");
+    document.getElementById("scanTime").classList.add("hidden");
+    updatePill();
+    updateControls();
+  }
+
+  function updateControls() {
+    const hasKey = !!getKey();
+    const c = document.getElementById("controls");
+    const warn = document.getElementById("noKeyWarn");
+    warn.classList.toggle("hidden", hasKey || !cameraOn);
+
+    if (!cameraOn) {
+      c.innerHTML = `<button class="btn-primary" onclick="startCamera()">Start Camera</button>`;
+    } else if (!scanning) {
+      c.innerHTML = `
+        <button class="btn-outline" onclick="flipCamera()">Flip</button>
+        <button class="btn-green" onclick="startScanning()" ${hasKey ? "" : "disabled"}>▶ Start Scanning</button>
+        <button class="btn-outline" onclick="stopCamera()">Off</button>`;
+    } else {
+      c.innerHTML = `
+        <button class="btn-outline" onclick="flipCamera()">Flip</button>
+        <button class="btn-red" onclick="stopScanning()">■ Stop</button>
+        <button class="btn-outline" onclick="stopCamera()">Off</button>`;
+    }
+  }
+
+  let facingMode = "environment";
+  async function flipCamera() {
+    facingMode = facingMode === "environment" ? "user" : "environment";
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      video.srcObject = stream;
+      await video.play();
+    } catch(e) { showError("Could not switch camera."); }
+  }
+
+  function updatePill() {
+    const pill = document.getElementById("pill");
+    if (!cameraOn) return;
+    pill.classList.remove("hidden");
+    if (analysing)      { pill.style.background = "#b5850a"; pill.textContent = "🔍 Analysing…"; }
+    else if (scanning)  { pill.style.background = "#2d6a4f"; pill.textContent = "● Live"; }
+    else                { pill.style.background = "#444";    pill.textContent = "Paused"; }
+  }
+
+  function drawOverlay(books) {
+    overlay.width  = video.videoWidth  || overlay.clientWidth;
+    overlay.height = video.videoHeight || overlay.clientHeight;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    if (!books?.length) return;
+
+    const slotW = overlay.width / books.length;
+    books.forEach((book, i) => {
+      if (!book.outOfOrder) return;
+      const x = i * slotW, h = overlay.height;
+
+      ctx.fillStyle = "rgba(180,30,30,0.22)";
+      ctx.fillRect(x, 0, slotW, h);
+      ctx.strokeStyle = "rgba(220,30,30,0.9)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 2, 2, slotW - 4, h - 4);
+
+      const label = (book.title || "?").slice(0, 13) + (book.title?.length > 13 ? "…" : "");
+      const fs = Math.max(11, Math.min(15, slotW * 0.18));
+      ctx.font = `bold ${fs}px sans-serif`;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(160,20,20,0.85)";
+      ctx.fillRect(x + (slotW - tw - 8) / 2, 8, tw + 8, fs + 8);
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x + slotW / 2, 8 + fs);
+      ctx.font = `${Math.max(16, slotW * 0.25)}px sans-serif`;
+      ctx.fillText("⚠️", x + slotW / 2, h - 14);
+    });
+  }
+
+  function renderResults(data) {
+    const issueCount = (data.books || []).filter(b => b.outOfOrder).length;
+    const ok = data.orderedCorrectly;
+    const confColor = data.confidence === "high" ? "#2d6a4f" : data.confidence === "medium" ? "#b5850a" : "#9b2226";
+
+    document.getElementById("banner").style.cssText =
+      `background:${ok ? "#d8f3dc" : "#ffe8d6"};border-color:${ok ? "#2d6a4f" : "#bc4749"}`;
+    document.getElementById("banner").innerHTML = `
+      <span style="font-size:24px">${ok ? "✅" : "⚠️"}</span>
+      <div style="flex:1">
+        <div class="banner-title" style="color:${ok ? "#1b4332" : "#9b2226"}">
+          ${ok ? "All books in order" : `${issueCount} book${issueCount !== 1 ? "s" : ""} misplaced`}
+        </div>
+        <div class="banner-sub">${data.summary || ""}</div>
+      </div>
+      <div class="conf-pill" style="background:${confColor}">${data.confidence}</div>`;
+
+    document.getElementById("bookList").innerHTML = (data.books || []).map(book => `
+      <div class="book-row ${book.outOfOrder ? "book-bad" : "book-good"}">
+        <span class="book-pos">#${book.position}</span>
+        <div class="book-info">
+          <div class="book-title">${book.title || "Unreadable"}</div>
+          ${book.author     ? `<div class="book-meta">by ${book.author}</div>` : ""}
+          ${book.callNumber ? `<div class="book-meta">📋 ${book.callNumber}</div>` : ""}
+          ${book.outOfOrder && book.reason ? `<div class="book-reason">⚠️ ${book.reason}</div>` : ""}
+        </div>
+        <div class="badge" style="background:${book.outOfOrder ? "#9b2226" : "#2d6a4f"}">
+          ${book.outOfOrder ? "WRONG" : "OK"}
+        </div>
+      </div>`).join("");
+
+    // issue badge on video
+    const badge = document.getElementById("issueBadge");
+    badge.classList.remove("hidden");
+    badge.style.background = issueCount > 0 ? "#9b2226" : "#2d6a4f";
+    badge.textContent = issueCount > 0 ? `${issueCount} out of order` : "✓ All in order";
+
+    document.getElementById("results").classList.remove("hidden");
+  }
+
+  async function analyseFrame() {
+    if (analysing || !video.videoWidth) return;
+    analysing = true;
+    updatePill();
+
+    capture.width  = video.videoWidth;
+    capture.height = video.videoHeight;
+    capture.getContext("2d").drawImage(video, 0, 0);
+    const b64 = capture.toDataURL("image/jpeg", 0.8).split(",")[1];
+
+    const modeLabel = MODES[sortMode];
+    const prompt = `You are a library shelf assistant. Analyse this photo of library book spines.
+
+Sorting mode: ${modeLabel}
+
+1. Read every visible book spine — title, author, and/or Dewey call number.
+2. Check order for "${modeLabel}" sorting.
+3. Mark any book breaking the sequence as outOfOrder: true.
+
+Respond ONLY with valid JSON, no markdown, no explanation:
+{
+  "books": [
+    { "position": 1, "title": "...", "author": "...", "callNumber": "...", "outOfOrder": false, "reason": "" }
+  ],
+  "summary": "One-sentence shelf status",
+  "orderedCorrectly": true,
+  "issueCount": 0,
+  "confidence": "high|medium|low"
+}
+
+Rules: position 1 = leftmost spine. Unreadable spines: title="Unreadable", outOfOrder:false.`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${getKey()}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { inline_data: { mime_type: "image/jpeg", data: b64 } },
+              { text: prompt }
+            ]}],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 1024 }
+          })
+        }
+      );
+
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e?.error?.message || `Gemini error ${res.status}`);
+      }
+
+      const data = await res.json();
+      const raw  = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
+
+      drawOverlay(parsed.books || []);
+      renderResults(parsed);
+      showError(null);
+
+      const st = document.getElementById("scanTime");
+      st.classList.remove("hidden");
+      st.textContent = `Last scan: ${new Date().toLocaleTimeString()} · every ${SCAN_MS/1000}s`;
+
+    } catch(e) {
+      showError(e.message || "Analysis failed — check your API key.");
+      drawOverlay([]);
+    } finally {
+      analysing = false;
+      updatePill();
+    }
+  }
+
+  function showError(msg) {
+    const box = document.getElementById("errorBox");
+    if (msg) { box.textContent = "⚠️ " + msg; box.classList.remove("hidden"); }
+    else      { box.classList.add("hidden"); }
+  }
+
+  // Init
+  updateControls();
+</script>
+</body>
+</html>
